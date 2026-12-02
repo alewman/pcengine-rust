@@ -5,6 +5,12 @@ Not on crates.io; pin a commit (README, "Using it").
 
 ## Unreleased
 
+### Repinned; `scripts/ladder.sh` (2026-12-02)
+
+- The reference is pcengine-python `62d878c` (no `src/` change) and the core huc6280-rust
+  `4e6747d` (no code change). The reference cache was regenerated; its 275 traces are
+  byte-identical to the old ones. `scripts/ladder.sh [--faults]` is the gate (docs/status.md).
+
 ### Pinned by git revision (2026-11-20)
 
 - **huc6280-rust is a git pin again** (`e1d24a3`, on GitHub since 2026-11-20), not a path to a

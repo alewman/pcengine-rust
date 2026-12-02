@@ -1,0 +1,65 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Status
+
+The gate is `scripts/ladder.sh` (added 2026-12-02), wrapping [ladder.md](ladder.md)'s rungs:
+`cargo fmt --check` and `cargo clippy -D warnings` from rustup's stable toolchain, `cargo test
+--release`, rung 1 (Covell's CPU test on the board), the lockstep of every case of
+`scripts/cases.tsv` (rungs 2 to 5) as `scripts/lockstep.py --reference-cache external/refcache`,
+`scripts/switch_effect.py` (rung 5), the save-state round trip and run-ahead pass (rung 6), and
+with `--faults` the seeded faults (rung 7), which pass when exactly the three recorded blind
+spots are missed. It stops at the first failure. It needs `LIB` (the 179 HuCard `.7z` images)
+and `NO_INTRO_DIR` (Street Fighter II').
+
+## 2026-12-02: repinned to pcengine-python `62d878c` and huc6280-rust `4e6747d`
+
+**The reference** moved from `2a3768f` to `62d878c`: seven commits of the GPL clean-out and
+author-respect passes (No-Intro cards through `NO_INTRO_DIR`, GPL tools through
+`EMU_TOOLS_GPL`/`EMU_TOOLS_GPL2`, closed-box pins removed, mesen2-runner 0.2.0, a VCE remark
+from a set-aside source removed from the docs). `git diff 2a3768f 62d878c -- src` is empty, and
+`scripts/pce_trace.py` (this repository's) is unchanged. The reference still pins huc6280-python
+`03d1247`, whose core is huc6280-python `684ec86`'s (one docstring apart). The venv was
+reinstalled (`scripts/fetch_pcenginepython.sh "" ../pcengine-python`): the checkout at
+`62d878c`, clean; huc6280-python `03d1247` and 6502-python `58d6d32` (pip's `direct_url.json`).
+
+**The core** moved from huc6280-rust `1bb840d` to `4e6747d` (its repin to huc6280-python
+`684ec86` and its new `scripts/ladder.sh`; no code change but a doc comment). Until huc6280-rust
+`4e6747d` is on GitHub, cargo fetches it from the sibling clone with `scratch/local-github.env`
+sourced (git's `insteadOf`; the pin is tested exactly as written).
+
+**The three changed reference tests** are not transcribed, none being a behaviour test of the
+board:
+
+- `tests/test_card_mappers.py`: only the real Street Fighter II' card's path changed (from a
+  machine path to `$NO_INTRO_DIR`). That test reads the user's card; this repository's
+  `tests/cards.rs` transcribes the synthetic-image tests, and the real card runs in the lockstep
+  (`map-` cases, by `$NO_INTRO_DIR` since 2026-11-19).
+- `tests/test_presses.py`: the new test covers `presses.contract_input`, which writes a press
+  list as emu-tools' input script for the referees. Tooling: the board's press handling
+  (`src/trace.rs`) is unchanged.
+- `tests/test_psg_referees.py`: how the Mednafen PSG referee is found (`EMU_TOOLS_GPL`).
+  Tooling (a referee's command line).
+
+**The reference cache.** `lockstep.py` keys every cached trace by the reference's commit, so the
+repin needs new traces whatever changed. The old cache was moved aside to
+`external/refcache-2a3768f` (not deleted) and the first ladder run regenerated
+`external/refcache` from `62d878c`. All 275 new traces are byte-identical to the old ones (case
+by case, the key suffix aside): the reference's behaviour did not move.
+
+`nice taskset -c 24-31 scripts/ladder.sh --faults` (`LIB` the 179-image library, `JOBS=8`;
+rustc 1.93.1, clippy from rustup stable, the reference on PyPy 7.3.20), 2026-12-02, log
+`external/logs/ladder-2026-12-02.log` (not committed):
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | 63 tests pass |
+| 1 | Covell's CPU test, 60 frames, master clock 21,538,338, a picture every frame |
+| 2-5 | 275 of 275 cases identical (84,200 frames) |
+| 5 | 37 of 37 switches and devices change at least one of their cases |
+| 6 | `tests/state.rs` 12 pass; 18 of 18 titles: a loaded run continues the same, run-ahead equal |
+| 7 | 63 caught, 3 missed: exactly the three recorded blind spots on the board's wait (`served-access-made-at-the-old-time`, `wait-not-settled`, `accesses-after-a-stop-made`; [seeded-faults.md](seeded-faults.md)) |
+
+Ladder passed (exit 0); about 85 minutes, most of it regenerating the reference cache.
+
+Nothing here was run on a real console: every count is equivalence with the reference
+(execution fidelity), not hardware accuracy.

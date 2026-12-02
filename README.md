@@ -5,9 +5,9 @@
 > [family charter](https://github.com/alewman/emulator-lineage/blob/main/docs/charter.md)
 
 A Rust **PC Engine / TurboGrafx-16** board transcribed from
-[pcengine-python](https://github.com/alewman/pcengine-python) at `03ac699`
-(its clean rewrite of 2026-11-19, `3318027`, and the crop of a display that starts
-before the row)
+[pcengine-python](https://github.com/alewman/pcengine-python) at `62d878c`
+(its clean rewrite of 2026-11-19, `3318027`, the crop of a display that starts
+before the row, and since then tool and document moves only)
 and proven equivalent to it: every CPU bus cycle
 (physical address, value, kind, master clock), every frame's picture at the
 9-bit palette value, every mixed audio sample and the CPU's state, frame by
@@ -15,8 +15,8 @@ frame, on the whole HuCard library. pcengine-python is the specification
 (readable, cited, judged against Mesen2, Beetle PCE, Mednafen and Covell's
 photographs); this board adds nothing and tunes nothing. Its CPU is
 [huc6280-rust](https://github.com/alewman/huc6280-rust) (crate `huc6280`,
-at `e1d24a3`, transcribed from huc6280-python `6ce348e`, the revision
-pcengine-python `3318027` pins). The add-ons
+at `4e6747d`, e1d24a3's core, transcribed from huc6280-python `684ec86`, whose
+core is that of `03d1247`, the revision pcengine-python `62d878c` pins). The add-ons
 [supergrafx-rust](https://github.com/alewman/supergrafx-rust) and
 [pcenginecd-rust](https://github.com/alewman/pcenginecd-rust) plug into its
 socket traits, and
@@ -38,6 +38,10 @@ background, sprites, both DMAs), the six-channel PSG, the mixer, the cards
 traits, and save states.
 
 ## Status
+
+**2026-12-02: repinned to pcengine-python `62d878c` and huc6280-rust `4e6747d`
+(no behaviour change on either side); `scripts/ladder.sh --faults` passes, the reference cache
+regenerated ([docs/status.md](docs/status.md)).** The record before it:
 
 **2026-11-19: unreleased, following pcengine-python's clean rewrite
 (`3318027`: the VDC's line machine, scroll, DMAs and three constants
@@ -83,7 +87,7 @@ pcengine-rust = { git = "https://github.com/alewman/pcengine-rust", rev = "<comm
 ```
 
 (Pin the commit you have checked; the crate is not on crates.io. It brings
-huc6280-rust by its git pin, `e1d24a3`; `Cargo.toml` shows how to build against a
+huc6280-rust by its git pin, `4e6747d`; `Cargo.toml` shows how to build against a
 local checkout of the core instead, with a `--config` patch and no edit.) Rust 1.85 or
 newer. The library is `pcengine_rust`, and `pcengine_rust::huc6280`
 re-exports the CPU core.
@@ -237,8 +241,8 @@ two-VDC decode made again after a wait).
 
 | What | Version |
 | --- | --- |
-| pcengine-python (the reference) | `03ac6998c812a291e5f91882552df5ae712ba870` (the clean rewrite of 2026-11-19, `3318027`, plus the early display start crop; 0.2.0 was proven against `v0.2.0`, `4c32f26`, 0.1.0 against `v0.1.0`, `bc9b976`) |
-| huc6280-rust (`huc6280`) | `e1d24a3` (from huc6280-python `6ce348e`, the revision the reference pins), by git revision in `Cargo.toml` (by path from a sibling clone until both were pushed on 2026-11-20) |
+| pcengine-python (the reference) | `62d878c75921694bf79e01b889549fa9988c0cc9` since 2026-12-02 (`03ac699`'s board after the history reset, with tool, test and document moves; `src/` unchanged); before it `03ac6998c812a291e5f91882552df5ae712ba870` (the clean rewrite of 2026-11-19, `3318027`, plus the early display start crop; 0.2.0 was proven against `v0.2.0`, `4c32f26`, 0.1.0 against `v0.1.0`, `bc9b976`) |
+| huc6280-rust (`huc6280`) | `4e6747d` since 2026-12-02 (`e1d24a3`'s core, its reference repinned to huc6280-python `684ec86`); before it `e1d24a3` (from huc6280-python `6ce348e`, the revision the reference pins), by git revision in `Cargo.toml` (by path from a sibling clone until both were pushed on 2026-11-20) |
 | The HuCard library | 179 `.7z` images (the user's), and the Street Fighter II' card of the reference's `docs/cartridge.md` |
 | Covell's CPU test | `CPU_Test.zip`, SHA-256 `db65a32d…6c937b625` (the reference's pin) |
 
@@ -275,7 +279,7 @@ state checks are described in [docs/ladder.md](docs/ladder.md).
 ### Reproducing
 
 ```text
-scripts/fetch_pcenginepython.sh [DEST] [SOURCE]   # the reference at 03ac699, with a PyPy venv
+scripts/fetch_pcenginepython.sh [DEST] [SOURCE]   # the reference at 62d878c, with a PyPy venv
                                         # (SOURCE= a local pcengine-python clone and
                                         # CORE_SOURCE= a local huc6280-python clone, if wanted)
 scripts/fetch_covell.sh                 # Covell's CPU test by the reference's pin, into external/covell
@@ -290,6 +294,8 @@ scripts/rung6.sh
 scripts/rung7.sh                        # after a full gate run (it uses the reference cache)
 python3 scripts/lockstep.py --reference-cache external/refcache --jobs 8   # the whole gate again
 cargo test --release
+scripts/ladder.sh [--faults]            # the gate: fmt, clippy (stable), tests, rung 1, all 275
+                                        # cases, switches, save states (and faults); LIB needed
 ```
 
 What each needs: Rust 1.85 or newer; Python 3 for the scripts (standard
@@ -309,7 +315,7 @@ CI (`.github/workflows/ci.yml`, main and pull requests) runs `cargo fmt
 the mappers on synthetic images, the PSG table, the save-state round trip and
 refusals on a synthetic card) and rung 1 on Covell's test, fetched by the
 reference's pin. The lockstep gate needs the library and runs by hand.
-huc6280-rust comes by its git pin (`e1d24a3`).
+huc6280-rust comes by its git pin (`4e6747d`).
 
 ## Where Rust forced a difference
 
