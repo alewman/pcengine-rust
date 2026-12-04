@@ -59,6 +59,24 @@ FAULTS = {
         "            let _ = (&port, &mut pins);\n",
         "the board never runs the port device up to its clock (the reference's issue 0002)",
     ),
+    "port-next-due-a-cycle-late": (
+        "board.rs",
+        "if due.is_none_or(|due| target >= due) {",
+        "if due.is_none_or(|due| target >= due + 12) {",
+        "a port device that answers next_due is caught up one CPU cycle after the time it named",
+    ),
+    "port-not-caught-up-before-access": (
+        "board.rs",
+        "            if port.next_due().is_some() && at_port {",
+        "            if port.next_due().is_some() && at_port && false {",
+        "a port device that skipped cycles is accessed with its clock where it stood",
+    ),
+    "port-not-caught-up-before-reset": (
+        "board.rs",
+        "            if port.next_due().is_some() {\n                // socket 5: a device that skipped cycles is brought to now",
+        "            if false {\n                // socket 5: a device that skipped cycles is brought to now",
+        "a port device that skipped cycles is reset with its clock where it stood",
+    ),
     "disable-mask-not-delivered": (
         "board.rs",
         "            pins.set_irq_disable(self.cpu_io.irq.disable);\n",

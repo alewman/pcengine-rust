@@ -6,12 +6,12 @@
 
 use pcengine_rust::board::{Board, BoardOptions};
 use pcengine_rust::fake_devices::{
-    FakeAudioSource, FakeCard, FakeController, FakePixelPath, FakePort, ScriptedCpu,
+    AlarmPort, FakeAudioSource, FakeCard, FakeController, FakePixelPath, FakePort, ScriptedCpu,
 };
 use pcengine_rust::machine::{Machine, LINE_CLOCKS, PC_ENGINE};
 use pcengine_rust::sockets::{
     AudioSource, Card, CardSlot, ControllerPort, DeviceState, DirectPath, IrqLine, PixelPath,
-    PortDevice, VideoTiming,
+    PortDevice, ResetKind, VideoTiming,
 };
 use pcengine_rust::vce::Vce;
 use pcengine_rust::vdc::Vdc;
@@ -183,6 +183,121 @@ fn a_port_device_runs_with_the_board_clock_and_can_raise_irq2_by_itself() {
     assert_eq!(fake_port(&mut board).caught_up.last(), Some(&5000));
     assert!(board.irq2.level());
     assert!(board.lines().1);
+}
+
+fn alarm_port(board: &mut Board) -> &mut AlarmPort {
+    board
+        .port
+        .as_mut()
+        .unwrap()
+        .as_any_mut()
+        .downcast_mut::<AlarmPort>()
+        .unwrap()
+}
+
+/// Socket 5's `next_due`: the board calls `catch_up` at the first advance that reaches the
+/// time, not at every one before it, and not at all while the answer is NEVER.
+#[test]
+fn next_due_is_honoured_the_device_is_left_alone_until_the_time_it_names() {
+    let mut board = board(BoardOptions {
+        port: Some(Box::new(AlarmPort::new(vec![(0x1FF8, 0x1FF8)], 5000, true))),
+        ..BoardOptions::default()
+    });
+    for _ in 0..416 {
+        board.advance(12); // to 4992, in CPU cycles of 12 master clocks
+    }
+    assert!(alarm_port(&mut board).port.caught_up.is_empty());
+    assert!(!board.irq2.level());
+    board.advance(12); // 5004: the first advance at or past the alarm
+    assert_eq!(alarm_port(&mut board).port.caught_up, vec![5004]);
+    assert!(board.irq2.level());
+    for _ in 0..100 {
+        board.advance(12);
+    }
+    assert_eq!(alarm_port(&mut board).port.caught_up, vec![5004]); // nothing due (NEVER)
+}
+
+#[test]
+fn next_due_the_device_is_brought_to_the_clock_before_an_access_and_a_reset() {
+    let board = board(BoardOptions {
+        port: Some(Box::new(AlarmPort::new(
+            vec![(0x1FF8, 0x1FF8)],
+            1 << 40,
+            true,
+        ))),
+        ..BoardOptions::default()
+    });
+    let mut cpu = ScriptedCpu::new(board, false);
+    cpu.idle(10);
+    assert!(alarm_port(&mut cpu.board).port.caught_up.is_empty());
+    // the device stood at the access's time
+    assert_eq!(cpu.read(0x1FF800), cpu.board.mclk as u8);
+    let mclk = cpu.board.mclk;
+    assert_eq!(alarm_port(&mut cpu.board).port.caught_up, vec![mclk]);
+    cpu.read(0x1F0000); // work RAM: not the device's page, so not caught up
+    let before = cpu.board.mclk - 12;
+    assert_eq!(alarm_port(&mut cpu.board).port.caught_up, vec![before]);
+    cpu.idle(3);
+    cpu.board.reset(ResetKind::PowerOn);
+    let mclk = cpu.board.mclk;
+    let port = alarm_port(&mut cpu.board);
+    assert_eq!(port.port.caught_up.last(), Some(&mclk));
+    assert_eq!(port.port.resets, vec![ResetKind::PowerOn]);
+}
+
+type AlarmRun = (
+    Vec<(i64, (bool, bool, bool))>,
+    Vec<u8>,
+    Vec<(u32, i64)>,
+    Vec<(u32, u8, i64)>,
+    bool,
+);
+
+fn alarm_run(promise: bool) -> AlarmRun {
+    let board = board(BoardOptions {
+        port: Some(Box::new(AlarmPort::new(
+            vec![(0x1FF8, 0x1FF8)],
+            3000,
+            promise,
+        ))),
+        ..BoardOptions::default()
+    });
+    let mut cpu = ScriptedCpu::new(board, false);
+    let mut lines = Vec::new();
+    let mut seen = Vec::new();
+    for step in 0..600u32 {
+        if step % 97 == 13 {
+            cpu.write(0x1FF800, (1 + step % 5) as u8); // acknowledge and re-arm
+        } else if step % 41 == 7 {
+            seen.push(cpu.read(0x1FF801));
+        } else if step % 3 == 0 {
+            cpu.read(0x1F0000 + step);
+        } else {
+            cpu.idle(1);
+        }
+        // the reference logs each change the CPU is told of; here, the lines after each cycle
+        lines.push((cpu.board.mclk, cpu.pins.irq_lines()));
+    }
+    let level = cpu.board.irq2.level();
+    let port = alarm_port(&mut cpu.board);
+    (
+        lines,
+        seen,
+        port.port.reads.clone(),
+        port.port.writes.clone(),
+        level,
+    )
+}
+
+/// The same program against the same device, once caught up every cycle and once only when it
+/// said: the interrupt lines reach the CPU at the same clocks, the reads answer the same, and
+/// the device sees the same accesses at the same times.
+#[test]
+fn next_due_a_promise_kept_changes_nothing_the_cpu_can_see() {
+    let every = alarm_run(false);
+    let promised = alarm_run(true);
+    assert!(every.0.iter().any(|(_, lines)| lines.1)); // IRQ2 was raised
+    assert_eq!(promised, every);
 }
 
 #[test]

@@ -20,7 +20,7 @@ little-endian u16, then the dividers), the count and SHA-1 of the mixed audio
 ``--device``: what is plugged into the sockets. ``pad2`` (default), ``pad6``, ``multitap``,
 ``multitap-clr-low``, ``none``, ``fake-controller``, ``tennokoe`` (the card built as a
 ``TennokoeCard``), and three test devices defined here and, line for line, in the Rust
-board's ``src/fake_devices.rs``: ``lockstep-card``, ``lockstep-port``, ``lockstep-path``.
+board's ``src/fake_devices.rs``: ``lockstep-card``, ``lockstep-port``, ``lockstep-port-due``, ``lockstep-path``.
 ``--detail FRAME``: write only that frame's bus cycles, one a line.
 """
 
@@ -118,17 +118,21 @@ class LockstepTone:
 
 class LockstepPort:
     """A port device that claims $FF:1800-18FF (one register), is present, raises IRQ2 by
-    itself for WIDTH master clocks every PERIOD, and owns an audio source."""
+    itself for WIDTH master clocks every PERIOD, and owns an audio source. With `promise`
+    (``lockstep-port-due``) it answers `next_due` with its next edge after the time it was last
+    caught up to."""
 
     PERIOD = 300_000
     WIDTH = 700
     present = True
     grounds_cd = False
 
-    def __init__(self) -> None:
+    def __init__(self, promise: bool = False) -> None:
         self.register = 0
         self.tone = LockstepTone()
         self.pins = None
+        self.promise = promise
+        self.now = 0
 
     def bind(self, pins) -> None:
         self.pins = pins
@@ -145,6 +149,16 @@ class LockstepPort:
     def catch_up(self, mclk: int) -> None:
         level = mclk >= self.PERIOD and mclk % self.PERIOD < self.WIDTH
         self.pins.irq2.set("lockstep-port", level)
+        self.now = mclk
+
+    def next_due(self) -> int | None:
+        if not self.promise:
+            return None
+        # the next edge after `now`: the rise at k * PERIOD (k >= 1), the fall WIDTH later
+        k = self.now // self.PERIOD
+        if k >= 1 and self.now < k * self.PERIOD + self.WIDTH:
+            return k * self.PERIOD + self.WIDTH
+        return (k + 1) * self.PERIOD
 
     def reset(self, kind) -> None:
         self.register = 0
@@ -238,7 +252,11 @@ def make(a: argparse.Namespace):
     else:
         pad = pads.Pad2()
         pressed = [pad]
-    port = LockstepPort() if device == "lockstep-port" else None
+    port = (
+        LockstepPort(promise=device == "lockstep-port-due")
+        if device in ("lockstep-port", "lockstep-port-due")
+        else None
+    )
     path = LockstepPath() if device == "lockstep-path" else None
     if path is not None:
         machine = dataclasses.replace(machine, vdc_count=2)

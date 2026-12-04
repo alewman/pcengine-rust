@@ -3,7 +3,7 @@
 //! without any add-on.
 //!
 //! The first group is the reference's `tests/fake_devices.py`, name for name (`FakeCard`,
-//! `FakePort`, `FakeAudioSource`, `FakeController`, `FakePixelPath`, `ScriptedCpu`), used by
+//! `FakePort`, `AlarmPort`, `FakeAudioSource`, `FakeController`, `FakePixelPath`, `ScriptedCpu`), used by
 //! tests/sockets.rs as the reference's `tests/test_sockets.py` uses them.
 //!
 //! The second group (`LockstepCard`, `LockstepPort`, `LockstepPath`) are devices a real game
@@ -28,7 +28,7 @@ use crate::cards::RomCard;
 use crate::machine::{py_floordiv, HARDWARE_FIRST_PAGE, MASTER_HZ};
 use crate::sockets::{
     AudioSource, BoardPins, Card, ControllerPort, DeviceState, PageHandler, PixelPath, PortDevice,
-    ResetKind, VideoTiming,
+    ResetKind, VideoTiming, NEVER,
 };
 
 // --- the reference's fakes ------------------------------------------------------------------------
@@ -151,6 +151,77 @@ impl PortDevice for FakePort {
 
     fn reset(&mut self, kind: ResetKind, _pins: &mut BoardPins) {
         self.resets.push(kind);
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+/// A port device with its own timer: IRQ2 rises at `alarm` (a master clock) and stays up until
+/// a write to its page clears it and sets the next alarm (the written value times 1000 clocks
+/// later). `promise` answers `next_due` with the alarm, or `None` (every cycle), so the two
+/// runs can be compared.
+pub struct AlarmPort {
+    pub port: FakePort,
+    pub alarm: Option<i64>,
+    pub promise: bool,
+    pub now: i64,
+}
+
+impl AlarmPort {
+    pub fn new(ranges: Vec<(usize, usize)>, alarm: i64, promise: bool) -> AlarmPort {
+        AlarmPort {
+            port: FakePort::new(ranges),
+            alarm: Some(alarm),
+            promise,
+            now: 0,
+        }
+    }
+}
+
+impl DeviceState for AlarmPort {}
+
+impl PageHandler for AlarmPort {
+    fn read(&mut self, address: u32, mclk: i64, pins: &mut BoardPins) -> u8 {
+        self.port.read(address, mclk, pins);
+        self.now as u8 // how far the device's clock had been brought when read
+    }
+
+    fn write(&mut self, address: u32, value: u8, mclk: i64, pins: &mut BoardPins) {
+        self.port.write(address, value, mclk, pins);
+        self.port.set_irq2(false, pins);
+        self.alarm = Some(self.now + value as i64 * 1000);
+    }
+}
+
+impl PortDevice for AlarmPort {
+    fn present(&self) -> bool {
+        self.port.present
+    }
+
+    fn claims(&self) -> Vec<(usize, usize)> {
+        self.port.claims()
+    }
+
+    fn catch_up(&mut self, mclk: i64, pins: &mut BoardPins) {
+        self.port.catch_up(mclk, pins);
+        self.now = mclk;
+        if self.alarm.is_some_and(|alarm| mclk >= alarm) {
+            self.alarm = None;
+            self.port.set_irq2(true, pins);
+        }
+    }
+
+    fn next_due(&self) -> Option<i64> {
+        if !self.promise {
+            return None;
+        }
+        Some(self.alarm.unwrap_or(NEVER))
+    }
+
+    fn reset(&mut self, kind: ResetKind, pins: &mut BoardPins) {
+        self.port.reset(kind, pins);
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any {
@@ -384,10 +455,13 @@ impl AudioSource for LockstepTone {
 
 /// Sockets 2, 5, 6 and 9: a port device that claims `$FF:1800-18FF` (one register), is
 /// present (the I/O port's D7 reads low), raises IRQ2 by itself for `WIDTH` master clocks every
-/// `PERIOD`, and owns an audio source.
+/// `PERIOD`, and owns an audio source. With `promise` (`lockstep-port-due`) it answers
+/// `next_due` with its next edge after the time it was last caught up to.
 pub struct LockstepPort {
     pub register: u8,
     pub tone: LockstepTone,
+    pub promise: bool,
+    pub now: i64,
 }
 
 impl LockstepPort {
@@ -398,6 +472,16 @@ impl LockstepPort {
         LockstepPort {
             register: 0,
             tone: LockstepTone::default(),
+            promise: false,
+            now: 0,
+        }
+    }
+
+    /// `lockstep-port-due`: the same device, answering `next_due`.
+    pub fn with_promise() -> LockstepPort {
+        LockstepPort {
+            promise: true,
+            ..LockstepPort::new()
         }
     }
 }
@@ -410,11 +494,11 @@ impl Default for LockstepPort {
 
 impl DeviceState for LockstepPort {
     fn save_state(&self) -> Vec<u8> {
-        bincode::serialize(&(self.register, &self.tone)).unwrap()
+        bincode::serialize(&(self.register, &self.tone, self.now)).unwrap()
     }
 
     fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
-        (self.register, self.tone) = decode(data)?;
+        (self.register, self.tone, self.now) = decode(data)?;
         Ok(())
     }
 
@@ -445,6 +529,20 @@ impl PortDevice for LockstepPort {
     fn catch_up(&mut self, mclk: i64, pins: &mut BoardPins) {
         let level = mclk >= Self::PERIOD && mclk % Self::PERIOD < Self::WIDTH;
         pins.irq2.set("lockstep-port", level);
+        self.now = mclk;
+    }
+
+    fn next_due(&self) -> Option<i64> {
+        if !self.promise {
+            return None;
+        }
+        // the next edge after `now`: the rise at k * PERIOD (k >= 1), the fall WIDTH later
+        let k = self.now.div_euclid(Self::PERIOD);
+        if k >= 1 && self.now < k * Self::PERIOD + Self::WIDTH {
+            Some(k * Self::PERIOD + Self::WIDTH)
+        } else {
+            Some((k + 1) * Self::PERIOD)
+        }
     }
 
     fn reset(&mut self, _kind: ResetKind, _pins: &mut BoardPins) {

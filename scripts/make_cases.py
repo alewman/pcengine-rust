@@ -149,6 +149,8 @@ def main() -> int:
         ("sock-card-probe", 120, "$PROBE", "--device lockstep-card"),
         ("sock-port-lazers", 300, lazers, f"{tg} --device lockstep-port {run}"),
         ("sock-port-probe", 120, "$PROBE", "--device lockstep-port"),
+        ("sock-portdue-lazers", 300, lazers, f"{tg} --device lockstep-port-due {run}"),
+        ("sock-portdue-probe", 120, "$PROBE", "--device lockstep-port-due"),
         ("sock-path-rtype", 300, rtype, f"{tg} --device lockstep-path --seed 7 {run}"),
         ("sock-path-probe", 120, "$PROBE", "--device lockstep-path --seed 7"),
         ("sock-pad6-sf2", 400, "$SF2",

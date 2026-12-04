@@ -574,7 +574,8 @@ impl Board {
             chip.catch_up(target);
         }
         self.cpu_io.catch_up(target);
-        // socket 5, issue 0002: a port device acts by itself
+        // socket 5, issue 0002: a port device acts by itself; at every advance unless it has
+        // promised (`next_due`) that nothing of it changes before a later time
         let Board {
             slot,
             port,
@@ -594,7 +595,40 @@ impl Board {
                 opcode: *opcode,
                 card: slot.card.as_deref_mut(),
             };
-            port.catch_up(target, &mut pins);
+            let due = port.next_due();
+            if due.is_none_or(|due| target >= due) {
+                port.catch_up(target, &mut pins);
+            }
+        }
+    }
+
+    /// Socket 5: a port device whose `next_due` let the board pass it by is brought to the
+    /// clock before its pages are accessed (one that is caught up every cycle is there).
+    fn port_before_access(&mut self, address: u32) {
+        let mclk = self.mclk;
+        let at_port = self.pages.handler(address & ADDRESS_MASK) == Handler::Port;
+        let Board {
+            slot,
+            port,
+            irq2,
+            held,
+            vdcs,
+            vdc_access,
+            opcode,
+            ..
+        } = self;
+        if let Some(port) = port.as_mut() {
+            if port.next_due().is_some() && at_port {
+                let mut pins = BoardPins {
+                    irq2,
+                    held,
+                    vdcs,
+                    access: vdc_access,
+                    opcode: *opcode,
+                    card: slot.card.as_deref_mut(),
+                };
+                port.catch_up(mclk, &mut pins);
+            }
         }
     }
 
@@ -668,6 +702,7 @@ impl Board {
     /// and the PSG manual is silent too; the PC Engine has no reset button (`ResetKind`). A host
     /// that wants to power the machine on again builds a new `Board`.
     pub fn reset(&mut self, kind: ResetKind) {
+        let mclk = self.mclk;
         let Board {
             slot,
             port,
@@ -679,6 +714,20 @@ impl Board {
             opcode,
             ..
         } = self;
+        if let Some(port) = port.as_mut() {
+            if port.next_due().is_some() {
+                // socket 5: a device that skipped cycles is brought to now
+                let mut pins = BoardPins {
+                    irq2,
+                    held,
+                    vdcs,
+                    access: vdc_access,
+                    opcode: *opcode,
+                    card: slot.card.as_deref_mut(),
+                };
+                port.catch_up(mclk, &mut pins);
+            }
+        }
         if let Some(card) = slot.card.as_mut() {
             let mut pins = BoardPins {
                 irq2,
@@ -721,6 +770,7 @@ impl Bus for Board {
         self.opcode = pins.opcode();
         let cycle = Board::cycle_clocks(pins);
         self.advance_with(cycle, Some(pins));
+        self.port_before_access(address);
         let value = self.page_read(address, self.mclk);
         self.finish_access(address, cycle, pins);
         if let Some(log) = self.bus_log.as_mut() {
@@ -737,6 +787,7 @@ impl Bus for Board {
         self.opcode = pins.opcode();
         let cycle = Board::cycle_clocks(pins);
         self.advance_with(cycle, Some(pins));
+        self.port_before_access(address);
         self.page_write(address, value, self.mclk);
         self.finish_access(address, cycle, pins);
         if let Some(log) = self.bus_log.as_mut() {

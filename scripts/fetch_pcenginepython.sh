@@ -16,9 +16,12 @@
 #   install the core from instead of the pyproject's GitHub pin (its own dependency,
 #   6502-python, still comes by the core's pin).
 set -euo pipefail
+# 4fd534c (2026-12-04): socket 5's `PortDevice.next_due()`, honoured by the board (7b17f76),
+# and its status row; over 62d878c by the SPDX lines, m2_refs' late lookup and a licence
+# clean-up of tests (src/: sockets.py and board.py only, nothing observable moved).
 # 62d878c: its history reset 647de63 (2026-11-21, 03ac699's board), the core's repin below, and
 # the GPL clean-out and author-respect passes (scripts, tests, docs; src/ unchanged).
-COMMIT=62d878c75921694bf79e01b889549fa9988c0cc9
+COMMIT=4fd534c44da13acea08e688fd1a6b2049d2ccfcf
 # 03d1247: huc6280-python's history reset 5cff9e8 (6ce348e's core) with 6502-python repinned;
 # the pin the reference's pyproject still names.
 CORE_COMMIT=03d1247660aeb50086240abd88ee2cb4b90f5d4e

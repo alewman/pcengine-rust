@@ -185,7 +185,7 @@ pub struct Setup {
     pub timer_window: i64,
     pub lines_follow_vce_bit2: bool,
     /// `pad2` (default), `pad6`, `multitap`, `multitap-clr-low`, `none`, `fake-controller`,
-    /// `lockstep-card`, `lockstep-port`, `lockstep-path`, `tennokoe`
+    /// `lockstep-card`, `lockstep-port`, `lockstep-port-due`, `lockstep-path`, `tennokoe`
     pub device: String,
     pub detail: Option<i64>,
     pub out: Option<String>,
@@ -315,6 +315,7 @@ impl Setup {
         };
         let port: Option<Box<dyn PortDevice>> = match device {
             "lockstep-port" => Some(Box::new(LockstepPort::new())),
+            "lockstep-port-due" => Some(Box::new(LockstepPort::with_promise())),
             _ => None,
         };
         let pixel_path: Option<Box<dyn PixelPath>> = match device {

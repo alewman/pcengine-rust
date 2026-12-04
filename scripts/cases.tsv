@@ -208,6 +208,8 @@ sock-card-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --device lockst
 sock-card-probe	120	$PROBE	--device lockstep-card
 sock-port-lazers	300	$LIB/Blazing Lazers (USA).7z	--machine tg16 --device lockstep-port --press run@200+10
 sock-port-probe	120	$PROBE	--device lockstep-port
+sock-portdue-lazers	300	$LIB/Blazing Lazers (USA).7z	--machine tg16 --device lockstep-port-due --press run@200+10
+sock-portdue-probe	120	$PROBE	--device lockstep-port-due
 sock-path-rtype	300	$LIB/R-Type (USA).7z	--machine tg16 --device lockstep-path --seed 7 --press run@200+10
 sock-path-probe	120	$PROBE	--device lockstep-path --seed 7
 sock-pad6-sf2	400	$SF2	--device pad6 --press run@200+10 --press iii-vi@260+30 --press run@300+10 --press iv-v-up@330+40
