@@ -42,6 +42,9 @@ below were that).
 | `row-ends-a-dot-late` | `board.rs` | a line's picture row is handed to the capture 4 master clocks late | rung 2 (`covell`) |
 | `irq1-from-the-first-vdc-only` | `board.rs` | a second VDC's interrupt is not ORed into IRQ1 (the reference's issue 0001) | `cargo test` (`a_second_vdc_is_run_synced_read_for_pixels_and_ored_into_irq1`) |
 | `port-device-not-caught-up` | `board.rs` | the board never runs the port device up to its clock (the reference's issue 0002) | rung 5 (`sock-port-lazers`) |
+| `port-next-due-a-cycle-late` | `board.rs` | a port device that answers `next_due` is caught up one CPU cycle after the time it named (socket 5, 2026-12-04) | rung 5 (`sock-portdue-lazers`) |
+| `port-not-caught-up-before-access` | `board.rs` | a port device that skipped cycles is accessed with its clock where it stood | `cargo test` (`next_due_a_promise_kept_changes_nothing_the_cpu_can_see`) |
+| `port-not-caught-up-before-reset` | `board.rs` | a port device that skipped cycles is reset with its clock where it stood | `cargo test` (`next_due_the_device_is_brought_to_the_clock_before_an_access_and_a_reset`) |
 | `disable-mask-not-delivered` | `board.rs` | a write to $1402 never reaches the CPU | rung 5 (`sock-multitap-bomberman94`) |
 | `lines-delivered-only-on-advance` | `board.rs` | an interrupt line an access changed is seen by the CPU a cycle later | rung 2 (`base-probe`) |
 | `vdc-waits-alone` | `board.rs` | a waiting VDC runs alone to the transfer's end, lines ahead of the line clock (v0.1.0) | rung 2 (`base-probe`) |
@@ -105,7 +108,10 @@ below were that).
 | `no-reset-requested` | `system.rs` | the CPU is put on the board without a reset: no start sequence, no reset vector | rung 2 (`covell`) |
 | `seed-low-bits` | `mt.rs` | a seeded power-on takes the low bits of each random word | rung 5 (`sock-path-rtype`) |
 
-**63 caught, 3 missed**: 34 by rung 2 (Covell's test or the probe card), 13
+**66 caught, 3 missed** since 2026-12-04 (`8cd7a58`: the three `next_due` faults above, one by
+rung 5 and two by the unit tests; the lockstep devices' reads do not depend on time, so the
+two catch-up faults are seen only by the tests' `AlarmPort`). Before that, **63 caught, 3
+missed**: 34 by rung 2 (Covell's test or the probe card), 13
 by rung 5, 2 by the smoke list, 9 by the unit tests, 4 by the whole library,
 1 by rung 6. Two unit tests were added for faults the broken test stage had
 hidden: `a_state_carries_the_lines_the_last_poll_saw` (tests/state.rs) and

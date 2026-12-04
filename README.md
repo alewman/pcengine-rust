@@ -57,11 +57,11 @@ with the reference, frame by frame:
 | 2 | The lockstep gate on Covell's test and the synthetic probe card | identical |
 | 3 | The 18 picture-gate titles (600 frames each, pad input) and the five PSG games (900) | 23 of 23 identical |
 | 4 | The library: every HuCard, 300 frames from power-on with a RUN press | 180 of 180 identical (179 cards and the Street Fighter II' card) |
-| 5 | A test device in every socket, the machine rows crossed, each named switch away from its default | 71 of 71 identical; 37 of 37 switches and devices change at least one case |
+| 5 | A test device in every socket, the machine rows crossed, each named switch away from its default | 73 of 73 identical (with `lockstep-port-due`, socket 5's `next_due`, since 2026-12-04); 38 of 38 switches and devices change at least one case |
 | 6 | Save states: round trip and run-ahead on the 18 titles | 18 of 18, twice each; run-ahead equal on all 18; 0.1.0 and 0.2.0 states refused |
-| 7 | Seeded faults | 63 caught, 3 missed (all three on the board's wait, missed in 0.2.0 too where a broken test stage hid them: [docs/seeded-faults.md](docs/seeded-faults.md)) |
+| 7 | Seeded faults | 66 caught, 3 missed (all three on the board's wait, missed in 0.2.0 too where a broken test stage hid them: [docs/seeded-faults.md](docs/seeded-faults.md)) |
 
-In all, **84,200 frames in 275 lockstep cases, and no case has ever
+In all, **84,620 frames in 277 lockstep cases (275 before 2026-12-04), and no case has ever
 differed**: the transcription was identical to the reference on the first run
 of each, at `v0.1.0` (2026-11-12), again at `v0.2.0` (2026-11-13: the
 reference cache rebuilt from the new reference, 275 of 275 identical on the
@@ -294,7 +294,7 @@ scripts/rung6.sh
 scripts/rung7.sh                        # after a full gate run (it uses the reference cache)
 python3 scripts/lockstep.py --reference-cache external/refcache --jobs 8   # the whole gate again
 cargo test --release
-scripts/ladder.sh [--faults]            # the gate: fmt, clippy (stable), tests, rung 1, all 275
+scripts/ladder.sh [--faults]            # the gate: fmt, clippy (stable), tests, rung 1, all 277
                                         # cases, switches, save states (and faults); LIB needed
 ```
 

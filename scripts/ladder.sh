@@ -3,7 +3,7 @@
 # The gate: the rungs of docs/ladder.md in order, stopping at the first failure (README "How it
 # is proven" and docs/status.md have the counts).
 #
-#   scripts/ladder.sh            # fmt, clippy, cargo test; rung 1; the lockstep of all 275 cases
+#   scripts/ladder.sh            # fmt, clippy, cargo test; rung 1; the lockstep of all 277 cases
 #                                # (rungs 2-5); the switches' effect (rung 5); save states (rung 6)
 #   scripts/ladder.sh --faults   # and rung 7, the seeded faults (slow)
 #

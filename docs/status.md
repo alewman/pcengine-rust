@@ -10,6 +10,47 @@ with `--faults` the seeded faults (rung 7), which pass when exactly the three re
 spots are missed. It stops at the first failure. It needs `LIB` (the 179 HuCard `.7z` images)
 and `NO_INTRO_DIR` (Street Fighter II').
 
+## 2026-12-04: socket 5's `PortDevice::next_due`, repinned to pcengine-python `4fd534c`
+
+**The reference** moved from `62d878c` to `4fd534c`: `7b17f76` adds socket 5's
+`PortDevice.next_due()` (the earliest master clock at which a port device's state or pins may
+change with no CPU access; `None`, the default, = every cycle; `NEVER` = nothing scheduled) and
+the board honours it (catches the device up at the first advance that reaches it, before an
+access to its pages and before a reset); the rest is the SPDX lines, m2_refs' late lookup, a
+licence clean-up of tests, and status rows. Proposed by pcengine-rust-fast's docs/not-kept.md
+("Coarser catch-up of the CD unit"). `8cd7a58` transcribes it: the trait's default method and
+`NEVER` (sockets.rs), `Board::settle`, `port_before_access` and `reset` (board.rs), the
+reference's `AlarmPort` fake and its three tests (tests/sockets.rs; the lines are logged after
+every cycle, the reference logs each change), and a lockstep device on both sides,
+`lockstep-port-due` (`LockstepPort` answering its next IRQ2 edge; `scripts/pce_trace.py` and
+`src/fake_devices.rs`), with two cases, `sock-portdue-lazers` and `sock-portdue-probe`. Three
+seeded faults: the board a cycle late (rung 5), no catch-up before an access, none before a
+reset (both `cargo test`).
+
+**The reference cache** was regenerated into a fresh `external/refcache` (in a worktree; the
+`62d878c` cache stays where it was). All 275 earlier cases' new traces are byte-identical to the
+`62d878c` ones (case by case, the key suffix aside), and the two `sock-portdue-` traces are
+byte-identical to their `sock-port-` twins: on the reference, a device whose answer is honoured
+gives the trace of the same device caught up every cycle.
+
+`LIB=... JOBS=8 nice taskset -c 0-19,21-31 scripts/ladder.sh --faults` (`LIB`: the 179 images,
+repacked as `.7z` from the No-Intro sets under `NO_INTRO_DIR`, the same bytes as before by the
+traces above; rustc 1.93.1, clippy from rustup stable, the reference on PyPy 7.3.20), 2026-12-04,
+at `8cd7a58`, log `external/logs/ladder-2026-12-04.log` (not committed):
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | 66 tests pass |
+| 1 | Covell's CPU test, 60 frames, master clock 21,538,338, a picture every frame |
+| 2-5 | 277 of 277 cases identical |
+| 5 | 38 of 38 switches and devices change at least one of their cases |
+| 6 | `tests/state.rs` 12 pass; 18 of 18 titles: a loaded run continues the same, run-ahead equal |
+| 7 | 66 caught, 3 missed: exactly the three recorded blind spots ([seeded-faults.md](seeded-faults.md)) |
+
+Ladder passed (exit 0); about 1 h 50 min on a loaded machine (load 40-60), most of it the
+reference cache and the seeded faults. Execution fidelity only: nothing ran on a real console.
+
 ## 2026-12-02: repinned to pcengine-python `62d878c` and huc6280-rust `4e6747d`
 
 **The reference** moved from `2a3768f` to `62d878c`: seven commits of the GPL clean-out and
