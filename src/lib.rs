@@ -45,9 +45,11 @@ pub mod state;
 pub mod system;
 pub mod trace;
 pub mod vce;
-pub mod vdc;
 pub mod video;
 
+/// The HuC6270 VDC, its own core since 2026-12-07 (huc6270-rust, transcribing huc6270-python),
+/// under the name the board's modules always used for it.
+pub use huc6270 as vdc;
 pub use huc6280;
 
 /// The README's example compiles and runs as a doctest.

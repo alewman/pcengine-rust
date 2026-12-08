@@ -226,8 +226,10 @@ device's own tests a `BoardPins` with no board behind it.
 Each `src/*.rs` file is the transcription of the `pcengine_python` module of
 the same name: `machine`, `sockets`, `pagetable`, `hardware_page`, `board`,
 `system`, `cpu_io/` (`timer`, `irq_ctl`, `io_port`, `io_buffer`), `pads`,
-`vce`, `video`, `vdc/` (`regs`, `chip`, `sequencer`, `background`,
-`sprites`, `dma`), `psg/chip`, `mixer`, `cards`, `state`. Not from the
+`vce`, `video`, `psg/chip`, `mixer`, `cards`, `state`; the VDC, the
+reference's huc6270-python, is the crate huc6270-rust (pinned in
+Cargo.toml, `pcengine_rust::vdc` re-exports it; moved out of this
+repository's `src/vdc/` with its history on 2026-12-07). Not from the
 reference's package: `mt.rs` (Python's `random.Random`), `trace.rs` (the
 gate's lines, the reference's press spelling, `roundtrip` and `runahead`),
 `fake_devices.rs` (the reference's `tests/fake_devices.py`, and the three
@@ -341,7 +343,7 @@ Each module's header says so; together:
   `VideoPage`); a port device answers its own audio sources (the reference
   appends the CD unit's players to `board.audio_sources`), mixed after the
   PSG and before the board's list, the reference's order.
-- **The VDC is one struct** (`vdc/`). `Sequencer` and `DmaEngine` are the
+- **The VDC is one struct** (huc6270-rust). `Sequencer` and `DmaEngine` are the
   state; their methods are `impl Vdc` blocks in `sequencer.rs` and `dma.rs`
   (`seq_*`, `dma_*`), where the reference has three objects calling each
   other. The `hold` callable is an accumulator the board takes when the

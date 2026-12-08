@@ -19,13 +19,22 @@ The reference's traces come from the cache a full gate run left (``--reference-c
 fault costs a build and the Rust side of the cases. A fault no check catches is reported as
 MISSED.
 
+The VDC is its own crate since 2026-12-07 (huc6270-rust, pinned in Cargo.toml). Its faults (the
+files named ``vdc/...``) are made in a copy of the core at the pinned revision, taken from the
+sibling clone ``../huc6270-rust`` (``git archive``), which the faulted board is built against by
+path; every other fault builds against the same unfaulted copy. The core's own gate seeds its own
+faults too (huc6270-rust scripts/seeded_faults.py).
+
     seeded_faults.py [--cache DIR] [--only NAME] [--jobs N] [--list]
 """
 
 from __future__ import annotations
 
 import argparse
+import io
+import re
 import shutil
+import tarfile
 import subprocess
 import sys
 from pathlib import Path
@@ -309,8 +318,8 @@ FAULTS = {
     ),
     "sat-transfer-two-lines": (
         "vdc/dma.rs",
-        "pub const SAT_CLOCKS: i64 = 3 * LINE_CLOCKS;",
-        "pub const SAT_CLOCKS: i64 = 2 * LINE_CLOCKS;",
+        "pub const SAT_LINES: i64 = 3;",
+        "pub const SAT_LINES: i64 = 2;",
         "the SAT transfer is busy two lines, not pcetech's three",
     ),
     "dma-cancelled-by-the-display": (
@@ -474,6 +483,29 @@ LOCKSTEP_LATE = [
 ]
 
 
+CORE_DEPENDENCY = re.compile(r'^huc6270 = \{[^\n]*\}[^\n]*$', re.M)
+
+
+def stage_core(work: Path) -> Path:
+    """The pinned revision of huc6270-rust, from the sibling clone, as an unfaulted copy in `work`
+    (fresh timestamps: the copy is written anew for every fault)."""
+    line = CORE_DEPENDENCY.search((ROOT / "Cargo.toml").read_text()).group(0)
+    rev = re.search(r'rev = "([0-9a-f]+)"', line)
+    sibling = ROOT.parent / "huc6270-rust"
+    core = work / "core"
+    if core.exists():
+        shutil.rmtree(core)
+    core.mkdir(parents=True)
+    if rev:
+        archive = subprocess.run(["git", "-C", str(sibling), "archive", rev.group(1)],
+                                 capture_output=True, check=True).stdout
+        tarfile.open(fileobj=io.BytesIO(archive)).extractall(core, filter="data")
+    else:  # a path dependency: the checkout as it is
+        for part in ("src", "Cargo.toml"):
+            (shutil.copytree if part == "src" else shutil.copy)(sibling / part, core / part)
+    return core
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--cache", type=Path, default=ROOT / "external" / "refcache")
@@ -511,16 +543,23 @@ def main() -> int:
             # the last fault's build to cargo, which then keeps that fault (found by
             # supergrafx-rust, fixed 2026-11-19)
             shutil.copytree(ROOT / part, tree / part, copy_function=shutil.copy)
+        core = stage_core(args.work)
         manifest = (ROOT / "Cargo.toml").read_text().replace(
             'path = "../huc6280-rust"', f'path = "{(ROOT.parent / "huc6280-rust").as_posix()}"'
+        )
+        manifest = CORE_DEPENDENCY.sub(
+            f'huc6270 = {{ package = "huc6270-rust", path = "{core.as_posix()}" }}', manifest
         )
         (tree / "Cargo.toml").write_text(manifest)
         shutil.copy(ROOT / "Cargo.lock", tree / "Cargo.lock")
         # src/lib.rs includes the README as a doctest: without it `cargo test` fails whatever the
         # fault, and every fault that reached the tests counted as caught (fixed 2026-11-19)
         shutil.copy(ROOT / "README.md", tree / "README.md")
-        source = tree / "src" / file
-        text = (ROOT / "src" / file).read_text()
+        if file.startswith("vdc/"):
+            source = core / "src" / file.removeprefix("vdc/")
+        else:
+            source = tree / "src" / file
+        text = source.read_text()
         if text.count(old) != 1:
             print(f"{name}: the fault's text is in {file} {text.count(old)} times, not once")
             return 2

@@ -92,6 +92,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "huc6270-rust"
+version = "0.1.0"
+source = "git+https://github.com/alewman/huc6270-rust?rev=c9370fc75fc422a45024f39a93a6b529e7b014cb#c9370fc75fc422a45024f39a93a6b529e7b014cb"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "huc6280-rust"
 version = "0.2.0"
 source = "git+https://github.com/alewman/huc6280-rust?rev=4e6747d668a73ad8210dd7f71118ee84aa0795a1#4e6747d668a73ad8210dd7f71118ee84aa0795a1"
@@ -135,6 +143,7 @@ version = "0.2.0"
 dependencies = [
  "bincode",
  "flate2",
+ "huc6270-rust",
  "huc6280-rust",
  "serde",
  "sha1",

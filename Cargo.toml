@@ -19,6 +19,12 @@ name = "pcengine_rust"
 # against a local checkout of the core instead, without editing this file:
 #   cargo build --config 'patch."https://github.com/alewman/huc6280-rust".huc6280-rust.path="../huc6280-rust"'
 huc6280 = { package = "huc6280-rust", git = "https://github.com/alewman/huc6280-rust", rev = "4e6747d668a73ad8210dd7f71118ee84aa0795a1" }  # 4e6747d: its history reset (2026-11-21, e1d24a3's core) repinned to huc6280-python 684ec86 (2026-12-02; core code unchanged)
+# The VDC: huc6270-rust (crate huc6270), the HuC6270 broken out of this board's src/vdc/ with its
+# history on 2026-12-07 (transcribing huc6270-python, which left pcengine-python the same day),
+# by git revision on GitHub; until it is pushed, cargo fetches it from the sibling clone with
+# scratch/local-github.env sourced (the pin as written), or build against a local checkout with
+#   cargo build --config 'patch."https://github.com/alewman/huc6270-rust".huc6270-rust.path="../huc6270-rust"'
+huc6270 = { package = "huc6270-rust", git = "https://github.com/alewman/huc6270-rust", rev = "c9370fc75fc422a45024f39a93a6b529e7b014cb" }  # c9370fc: the crate, transcribing huc6270-python bd8ac38
 # Save states (src/state.rs) and the card's identity in them.
 serde = { version = "1", features = ["derive"] }
 bincode = "1.3"
