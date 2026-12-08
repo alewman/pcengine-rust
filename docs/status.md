@@ -10,6 +10,17 @@ with `--faults` the seeded faults (rung 7), which pass when exactly the three re
 spots are missed. It stops at the first failure. It needs `LIB` (the 179 HuCard `.7z` images)
 and `NO_INTRO_DIR` (Street Fighter II').
 
+## 2026-12-07 (2): the reference's move checked, trace for trace
+
+pcengine-python `2ce9079` (its `vdc/` moved to huc6270-python `bd8ac38`) was checked out with the
+core installed from the sibling clone, and its traces of all 277 cases were made again into a
+fresh cache (in a worktree of this repository, session scratch; `scripts/lockstep.py
+--reference-cache <new>`, PyPy 7.3.23): **277 of 277 cases identical** to this board, and **all 277
+new traces byte-identical** to `4fd534c`'s (case by case, the key suffix aside). The reference's
+pin here stays `4fd534c` until huc6270-python is on GitHub (the fetch script installs the
+reference's pyproject pins, and `2ce9079`'s names huc6270-python by its GitHub URL); repinning it
+then needs no new traces in substance, only the cache under the new key.
+
 ## 2026-12-07: the VDC in its own crate, huc6270-rust `c9370fc`
 
 Aubrey (2026-12-07): "extract the HuC6270". The reference's `vdc/` left pcengine-python for
@@ -25,7 +36,7 @@ the VDC are made in a staged copy of the pinned crate (seeded-faults.md).
 **The reference stays at pcengine-python `4fd534c`** for this run, so the gate shows the Rust side
 alone: the board on the crate against the same traces as before. The reference's own move
 (`2ce9079`) is checked apart: its traces regenerated case by case and compared byte for byte with
-`4fd534c`'s (the count is in the next status entry).
+`4fd534c`'s (the entry above).
 
 `source scratch/local-github.env; LIB=... JOBS=2 nice taskset -c 0-19,21-31 scripts/ladder.sh
 --faults`, 2026-12-07, at `2dc5e94` (rung 7 rerun alone, `python3 scripts/seeded_faults.py --jobs 2`,
