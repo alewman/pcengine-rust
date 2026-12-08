@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import re
 import shutil
 import tarfile
@@ -500,6 +501,10 @@ def stage_core(work: Path) -> Path:
         archive = subprocess.run(["git", "-C", str(sibling), "archive", rev.group(1)],
                                  capture_output=True, check=True).stdout
         tarfile.open(fileobj=io.BytesIO(archive)).extractall(core, filter="data")
+        # fresh times: git archive gives the commit's time, older than the last fault's build, and
+        # cargo would keep that faulted build of the core (the 2026-11-13 lesson, again)
+        for path in core.rglob("*"):
+            os.utime(path)
     else:  # a path dependency: the checkout as it is
         for part in ("src", "Cargo.toml"):
             (shutil.copytree if part == "src" else shutil.copy)(sibling / part, core / part)

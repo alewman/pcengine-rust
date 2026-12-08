@@ -10,6 +10,39 @@ with `--faults` the seeded faults (rung 7), which pass when exactly the three re
 spots are missed. It stops at the first failure. It needs `LIB` (the 179 HuCard `.7z` images)
 and `NO_INTRO_DIR` (Street Fighter II').
 
+## 2026-12-07: the VDC in its own crate, huc6270-rust `c9370fc`
+
+Aubrey (2026-12-07): "extract the HuC6270". The reference's `vdc/` left pcengine-python for
+huc6270-python (`bd8ac38`, with its history; pcengine-python `2ce9079` pins it), and this board's
+`src/vdc/` left for huc6270-rust (`c9370fc`, with its history), which transcribes it and has its own
+gate (80 generated lockstep cases against huc6270-python, 36 seeded faults). `2dc5e94` pins the
+crate (by git revision; `scratch/local-github.env` until it is on GitHub), re-exports it as
+`pcengine_rust::vdc`, passes the VCE's line geometry as the reference now does, implements the
+crate's `RandomBits` for `PythonRandom`, and keeps the board's VDC options across a load (they are
+configuration, outside the state, so a state's bytes are what they were). The seeded faults on
+the VDC are made in a staged copy of the pinned crate (seeded-faults.md).
+
+**The reference stays at pcengine-python `4fd534c`** for this run, so the gate shows the Rust side
+alone: the board on the crate against the same traces as before. The reference's own move
+(`2ce9079`) is checked apart: its traces regenerated case by case and compared byte for byte with
+`4fd534c`'s (the count is in the next status entry).
+
+`source scratch/local-github.env; LIB=... JOBS=2 nice taskset -c 0-19,21-31 scripts/ladder.sh
+--faults`, 2026-12-07, at `2dc5e94` (rung 7 rerun alone, `python3 scripts/seeded_faults.py --jobs 2`,
+after the fix it records):
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | 65 tests pass (66 before: the VDC's unit test went with it to huc6270-rust) |
+| 1 | Covell's CPU test, 60 frames, master clock 21,538,338, a picture every frame |
+| 2-5 | **277 of 277 cases identical** |
+| 5 | 38 of 38 switches and devices change at least one of their cases |
+| 6 | `tests/state.rs` 12 pass; 18 of 18 titles: a loaded run continues the same, run-ahead equal |
+| 7 | **66 caught, 3 missed: exactly the three recorded blind spots** (the 22 VDC faults made in the staged core, every one caught; a first run with the core copied by `git archive` kept the commit's file times, so cargo could keep a faulted core between faults: stopped, the script gives the copy fresh times, rerun) |
+
+Execution fidelity only: nothing ran on a real console.
+
 ## 2026-12-04: socket 5's `PortDevice::next_due`, repinned to pcengine-python `4fd534c`
 
 **The reference** moved from `62d878c` to `4fd534c`: `7b17f76` adds socket 5's
